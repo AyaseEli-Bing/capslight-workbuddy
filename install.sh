@@ -69,7 +69,7 @@ ok "hooks wired up (existing hooks left untouched)"
 if [ "$SKIP_TEST" -eq 0 ]; then
   echo
   bold "Watch the Caps Lock key:"
-  printf '  slow blink — WorkBuddy is working '; "$REPO/bin/caps-indicator" working; sleep 4
+  printf '  dark — WorkBuddy is working        '; "$REPO/bin/caps-indicator" working; sleep 4
   printf '\r  fast blink — it needs you         '; "$REPO/bin/caps-indicator" waiting; sleep 3
   printf '\r  solid — turn finished             '; "$REPO/bin/caps-indicator" done;    sleep 2
   printf '\r                                    \r'

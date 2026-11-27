@@ -4,16 +4,22 @@
 
 The green LED on your Caps Lock key as a live status indicator for WorkBuddy.
 
-It blinks while WorkBuddy is working, goes solid when the turn is done, and blinks fast
+It stays dark while WorkBuddy works, goes solid when the turn is done, and blinks fast
 when WorkBuddy is waiting on you. It changes nothing about how your keyboard behaves —
 Caps Lock stays off and your typing stays lowercase.
 
 | State | LED | When |
 |---|---|---|
-| `working` | slow blink (0.7s cycle, short flashes) | WorkBuddy is thinking / running tools |
+| `working` | dark | WorkBuddy is thinking / running tools |
 | `waiting` | fast blink (0.22s) | it needs you: permission prompt, question |
 | `done` | solid on | the turn finished |
 | `off` | dark | the conversation closed |
+
+`working` used to blink slowly. It doesn't any more: a flashing light for the entire
+length of a turn is noise in peripheral vision, and it competes with `waiting`, which is
+the only state that actually wants you to look. Dark is a safe state to publish — it
+can't be mistaken for a finished turn, because `done` is what stays lit. The practical
+result is a keyboard that is quiet while you read and lit when you're the blocker.
 
 This is a port of [insolowetrust/capslight](https://github.com/insolowetrust/capslight)
 (written for Claude Code) to WorkBuddy. WorkBuddy runs a CodeBuddy-derived agent whose
@@ -38,7 +44,8 @@ work, with no root and no Input Monitoring permission.
 process and its PID, and tracks state **per WorkBuddy session** in
 `~/.workbuddy/capsled/sessions/`. With several conversations open, the LED shows the
 highest-priority state (`waiting` > `working` > `done` > `off`) — so one conversation
-finishing won't switch off the indicator for another that's still running.
+finishing won't switch off the indicator for another that's still running, and a
+conversation that has finished can't claim `done` while another one is still working.
 
 ## Install
 
@@ -154,16 +161,19 @@ rm ~/.workbuddy/capsled/debug            # stop (the log file stays until you de
 
 ## Tuning the blink
 
-Via environment variables:
+Only `waiting` blinks, so it is the only state left with a shape to tune:
 
 ```
-CAPS_WORKING_INTERVAL=0.7   CAPS_WORKING_DUTY=0.35
 CAPS_WAITING_INTERVAL=0.22  CAPS_WAITING_DUTY=0.5
 CAPS_BLINK_MAX_SECONDS=900  CAPS_SESSION_TTL_MINUTES=30
 ```
 
-`DUTY` is the fraction of each cycle the LED stays lit. 0.35 gives short flashes (less
-distracting in peripheral vision), 0.5 gives an even blink.
+`DUTY` is the fraction of each cycle the LED stays lit: 0.5 is an even blink, 0.3 gives
+short stabs that are harder to miss.
+
+Want `working` to blink again? There is no knob for it any more — put
+`start_blinker "$WAITING_INTERVAL" "$WAITING_DUTY"` back in that one branch of `apply()`,
+or point `working` at whatever shape you like.
 
 To force a backend: `bin/capsled --backend modifier on`.
 
@@ -213,8 +223,11 @@ Nothing runs as root, nothing is downloaded, nothing phones home.
 
 ## Known limitations
 
-- Pressing the real Caps Lock key mid-blink makes the system overwrite the LED state. The
-  next flash puts it back, but you may see one beat go out of step.
+- Pressing the real Caps Lock key while the LED is being driven makes the system overwrite
+  the LED state. During a blink the next flash puts it back, so you may see one beat go out
+  of step; while `working` is dark there is nothing to put it back, so the LED stays lit
+  until the next state change. Pressing Caps Lock again, or running
+  `bin/caps-indicator reset`, clears it.
 - WorkBuddy asks for permission on a lot of tool calls in the default permission mode, so
   the fast blink is common while you're being asked. Switch the conversation to a
   permissive mode if you'd rather it didn't.
@@ -230,7 +243,7 @@ Nothing runs as root, nothing is downloaded, nothing phones home.
 
 Original [capslight](https://github.com/insolowetrust/capslight) by Max Solo
 ([t.me/aiukraine_wetrust](https://t.me/aiukraine_wetrust)). This port to WorkBuddy keeps
-the original design, and the Swift LED driver and the blink/priority state machine are
-unchanged.
+the original design; the Swift LED driver and the priority state machine are unchanged,
+with one deliberate divergence on top: `working` is dark instead of a slow blink.
 
 MIT. Do whatever you like with it.

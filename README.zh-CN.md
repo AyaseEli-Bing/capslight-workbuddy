@@ -4,15 +4,20 @@
 
 把 Caps Lock 键上那颗绿灯，变成 WorkBuddy 的实时状态指示灯。
 
-WorkBuddy 干活时它慢闪，回合结束时它常亮，WorkBuddy 等你响应时它快闪。
+WorkBuddy 干活时它是**灭的**，回合结束时它常亮，WorkBuddy 等你响应时它快闪。
 它**不改变键盘的任何行为**——Caps Lock 始终是关的，打字始终是小写。
 
 | 状态 | 灯光 | 时机 |
 |---|---|---|
-| `working` | 慢闪（0.7 秒一个周期，短促亮） | WorkBuddy 正在思考 / 正在跑工具 |
+| `working` | 熄灭 | WorkBuddy 正在思考 / 正在跑工具 |
 | `waiting` | 快闪（0.22 秒） | 它在等你：权限确认、提问 |
 | `done` | 常亮 | 这一轮结束了 |
 | `off` | 熄灭 | 会话已关闭 |
+
+`working` 以前是慢闪的，现在不闪了：整轮任务从头闪到尾，余光里就是干扰，
+而且它会跟唯一真正需要你抬头的 `waiting` 抢注意力。灭是一个安全的默认态——
+它不会被误读成"干完了"，因为亮着的那个状态是 `done`。
+实际效果是：你读屏时键盘安静，一旦卡在你身上它就亮。
 
 本仓库是 [insolowetrust/capslight](https://github.com/insolowetrust/capslight)（原版面向 Claude Code）
 移植到 WorkBuddy 的版本。WorkBuddy 内部跑的是一个 CodeBuddy 系 agent，它的 hook 体系与 Claude Code
@@ -35,7 +40,8 @@ WorkBuddy 干活时它慢闪，回合结束时它常亮，WorkBuddy 等你响应
 `bin/caps-indicator` 是架在 `capsled` 之上的状态机。它负责持有后台闪烁进程及其 PID，
 并把状态**按 WorkBuddy 会话分别记录**在 `~/.workbuddy/capsled/sessions/` 下。
 同时开着多个会话时，LED 显示优先级最高的那个状态（`waiting` > `working` > `done` > `off`）——
-所以其中一个会话结束，不会把另一个还在跑的会话的指示灯一起关掉。
+所以其中一个会话结束，不会把另一个还在跑的会话的指示灯一起关掉；
+反过来，还有会话在干活时，已经结束的那个也没法把灯点亮成"完成"。
 
 ## 安装
 
@@ -156,15 +162,17 @@ rm ~/.workbuddy/capsled/debug            # 停止记录（日志文件需自己�
 
 ## 调整闪烁
 
-通过环境变量调整：
+现在只有 `waiting` 还在闪，所以只剩它有形状可调：
 
 ```
-CAPS_WORKING_INTERVAL=0.7   CAPS_WORKING_DUTY=0.35
 CAPS_WAITING_INTERVAL=0.22  CAPS_WAITING_DUTY=0.5
 CAPS_BLINK_MAX_SECONDS=900  CAPS_SESSION_TTL_MINUTES=30
 ```
 
-`DUTY` 是一个周期内灯亮的比例。0.35 是短促的点亮（余光扫到时更不打扰），0.5 是均匀闪。
+`DUTY` 是一个周期内灯亮的比例：0.5 是均匀闪，0.3 是短促的点刺，更难被忽略。
+
+想让 `working` 重新闪起来？已经没有这个开关了——把 `apply()` 对应分支改回
+`start_blinker "$WAITING_INTERVAL" "$WAITING_DUTY"`（或你喜欢的任何节奏）即可。
 
 强制指定后端：`bin/capsled --backend modifier on`。
 
@@ -209,8 +217,9 @@ make uninstall
 
 ## 已知限制
 
-- 闪烁过程中按真实的 Caps Lock 键，系统会覆盖 LED 状态。下一次闪会把它纠正回来，
-  但你可能会看到某一拍乱掉。
+- 在灯被驱动期间按真实的 Caps Lock 键，系统会覆盖 LED 状态。闪的过程中下一拍会把它纠正回来，
+  但你可能会看到某一拍乱掉；`working` 是灭的，没有下一拍来纠正，所以灯会一直亮到下一次状态变化。
+  再按一次 Caps Lock，或跑 `bin/caps-indicator reset`，即可清掉。
 - 默认权限模式下 WorkBuddy 会对大量工具调用索要权限，所以"快闪"会比较频繁。
   不喜欢的话，把该会话换成更宽松的权限模式。
 - 如果 WorkBuddy 被 `kill -9`，`SessionEnd` 永远不会到达。两重"死人开关"兜底：
@@ -224,6 +233,7 @@ make uninstall
 
 原版 [capslight](https://github.com/insolowetrust/capslight) 由 Max Solo 编写
 （[t.me/aiukraine_wetrust](https://t.me/aiukraine_wetrust)）。
-本次移植保留了原版的设计：Swift 的 LED 驱动、以及闪烁与优先级状态机均未改动。
+本次移植保留了原版的设计：Swift 的 LED 驱动与优先级状态机均未改动，
+只在其上加了一处刻意的偏离——`working` 改为熄灭，不再是慢闪。
 
 MIT 许可。随便你怎么用。
