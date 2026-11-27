@@ -64,11 +64,26 @@ priority() {
 }
 
 # Crude lock so concurrent hooks don't fight over the LED.
+LOCK_STALE_SECONDS=10
+
+# Age of the lock directory in whole seconds (0 if it is gone already).
+lock_age() {
+  local mtime
+  mtime="$(stat -f %m "$LOCKDIR" 2>/dev/null)" || { echo 0; return; }
+  echo $(( $(date +%s) - mtime ))
+}
+
 acquire_lock() {
   local tries=0
   while ! mkdir "$LOCKDIR" 2>/dev/null; do
-    # clear a stale lock (older than ~10 seconds)
-    if [ -n "$(find "$LOCKDIR" -maxdepth 0 -mmin +0.17 2>/dev/null)" ]; then
+    # Clear a lock left behind by a hook that was killed mid-run.
+    #
+    # This used to ask `find -mmin +0.17`, and BSD find rejects the fraction outright
+    # ("illegal trailing character") — so the sweep never ran. A lock orphaned on
+    # 2026-10-07 was still there seven weeks later, and every hook since burned all 50
+    # retries (~1s) before giving up and proceeding *unlocked*, which is the opposite of
+    # what the lock is for. Compare epoch seconds instead.
+    if [ "$(lock_age)" -gt "$LOCK_STALE_SECONDS" ]; then
       rmdir "$LOCKDIR" 2>/dev/null
     fi
     tries=$((tries + 1))
