@@ -38,9 +38,9 @@ enable:
 status:
 	@bin/caps-indicator status
 
-# Visual check: 4s of "working" (dark), 3s "waiting" blink, 2s solid, then off.
+# Visual check: 2s of "working" (dark), 3s "waiting" blink, 2s solid, then off.
 test: build
-	@echo "working (dark)…"        && bin/caps-indicator working && sleep 4
+	@echo "working (dark)…"        && bin/caps-indicator working && sleep 2
 	@echo "waiting (fast blink)…" && bin/caps-indicator waiting && sleep 3
 	@echo "done (solid)…"         && bin/caps-indicator done    && sleep 2
 	@echo "off"                   && bin/caps-indicator reset
